@@ -252,7 +252,7 @@ int checkLinuxMadvFreeForkBug(sds *error_msg) {
     *(volatile char*)q = 0;
 
     /* Create a pipe for the child to return the info to the parent. */
-    ret = anetPipe(pipefd, 0, 0);
+    ret = anetPipe(pipefd, O_CLOEXEC, O_CLOEXEC);
     if (ret < 0) {
         res = 0;
         goto exit;
