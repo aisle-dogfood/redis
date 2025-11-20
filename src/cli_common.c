@@ -261,7 +261,7 @@ static sds percentDecode(const char *pe, size_t len) {
 
     while (curr < end) {
         if (*curr == '%') {
-            if ((end - curr) < 2) {
+            if ((end - curr) < 3) {
                 fprintf(stderr, "Incomplete URI encoding\n");
                 exit(1);
             }
