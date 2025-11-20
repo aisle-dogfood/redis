@@ -1661,8 +1661,18 @@ malloc_conf_init_helper(sc_data_t *sc_data, unsigned bin_shard_sizes[SC_NBINS],
 					opt_zero_realloc_action
 					    = zero_realloc_action_free;
 				} else if (CONF_MATCH_VALUE("abort")) {
-					opt_zero_realloc_action
-					    = zero_realloc_action_abort;
+					/*
+					 * Only allow abort mode in debug builds to
+					 * prevent denial of service in production.
+					 */
+					if (config_debug) {
+						opt_zero_realloc_action
+						    = zero_realloc_action_abort;
+					} else {
+						CONF_ERROR("abort mode only allowed "
+						    "in debug builds",
+						    k, klen, v, vlen);
+					}
 				} else {
 					CONF_ERROR("Invalid conf value",
 					    k, klen, v, vlen);
