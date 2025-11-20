@@ -4113,13 +4113,65 @@ static clusterManagerNode *clusterManagerNewNode(char *ip, int port, int bus_por
     return node;
 }
 
+/* Sanitize a path component to prevent path traversal attacks.
+ * Replaces path separators and other dangerous characters with underscores.
+ * Returns a new sds string that must be freed by the caller. */
+static sds sanitizePathComponent(const char *component) {
+    if (component == NULL) return sdsnew("unknown");
+    
+    sds sanitized = sdsempty();
+    size_t len = strlen(component);
+    
+    for (size_t i = 0; i < len; i++) {
+        char c = component[i];
+        
+        /* Replace path separators with underscores */
+        if (c == '/' || c == '\\') {
+            sanitized = sdscat(sanitized, "_");
+        }
+        /* Allow only safe characters: alphanumeric, dot, dash, underscore, colon */
+        else if ((c >= '0' && c <= '9') ||
+                 (c >= 'A' && c <= 'Z') ||
+                 (c >= 'a' && c <= 'z') ||
+                 c == '.' || c == '-' || c == '_' || c == ':') {
+            /* Additional check: prevent ".." sequences for path traversal */
+            if (c == '.' && i > 0 && sanitized[sdslen(sanitized) - 1] == '.') {
+                sanitized = sdscat(sanitized, "_");
+            } else {
+                sanitized = sdscatlen(sanitized, &c, 1);
+            }
+        }
+        /* Replace any other character with underscore */
+        else {
+            sanitized = sdscat(sanitized, "_");
+        }
+    }
+    
+    /* Ensure the result is not empty */
+    if (sdslen(sanitized) == 0) {
+        sdsfree(sanitized);
+        return sdsnew("unknown");
+    }
+    
+    return sanitized;
+}
+
 static sds clusterManagerGetNodeRDBFilename(clusterManagerNode *node) {
     assert(config.cluster_manager_command.backup_dir);
     sds filename = sdsnew(config.cluster_manager_command.backup_dir);
     if (filename[sdslen(filename) - 1] != '/')
         filename = sdscat(filename, "/");
-    filename = sdscatprintf(filename, "redis-node-%s-%d-%s.rdb", node->ip,
-                            node->port, node->name);
+    
+    /* Sanitize node IP and name to prevent path traversal */
+    sds safe_ip = sanitizePathComponent(node->ip);
+    sds safe_name = sanitizePathComponent(node->name);
+    
+    filename = sdscatprintf(filename, "redis-node-%s-%d-%s.rdb", safe_ip,
+                            node->port, safe_name);
+    
+    sdsfree(safe_ip);
+    sdsfree(safe_name);
+    
     return filename;
 }
 
