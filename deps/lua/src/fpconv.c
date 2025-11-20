@@ -56,13 +56,15 @@ static void fpconv_update_locale()
     snprintf(buf, sizeof(buf), "%g", 0.5);
 
     /* Failing this test might imply the platform has a buggy dtoa
-     * implementation or wide characters */
+     * implementation or wide characters.
+     * Instead of aborting, we gracefully fall back to default '.' to avoid DoS */
     if (buf[0] != '0' || buf[2] != '5' || buf[3] != 0) {
-        fprintf(stderr, "Error: wide characters found or printf() bug.");
-        abort();
+        /* Log the issue but don't abort - use default decimal point */
+        fprintf(stderr, "Warning: unexpected locale format, using default decimal point '.'\n");
+        locale_decimal_point = '.';
+    } else {
+        locale_decimal_point = buf[1];
     }
-
-    locale_decimal_point = buf[1];
 }
 
 /* Check for a valid number character: [-+0-9a-yA-Y.]
@@ -126,8 +128,10 @@ double fpconv_strtod(const char *nptr, char **endptr)
         /* Handle unusually large numbers */
         buf = malloc(buflen + 1);
         if (!buf) {
-            fprintf(stderr, "Out of memory");
-            abort();
+            /* On allocation failure, fall back to standard strtod() instead of aborting.
+             * This may not handle locale correctly but prevents DoS */
+            fprintf(stderr, "Warning: memory allocation failed during numeric parsing, using fallback\n");
+            return strtod(nptr, endptr);
         }
     } else {
         /* This is the common case.. */
