@@ -2515,7 +2515,7 @@ int ACLSaveToFile(const char *filename) {
     tmpfilename = sdsnew(filename);
     tmpfilename = sdscatfmt(tmpfilename,".tmp-%i-%I",
         (int) getpid(),commandTimeSnapshot());
-    if ((fd = open(tmpfilename,O_WRONLY|O_CREAT,0644)) == -1) {
+    if ((fd = open(tmpfilename,O_WRONLY|O_CREAT,0600)) == -1) {
         serverLog(LL_WARNING,"Opening temp ACL file for ACL SAVE: %s",
             strerror(errno));
         goto cleanup;
