@@ -395,7 +395,7 @@ prof_dump_open_file_t *JET_MUTABLE prof_dump_open_file =
 
 static void
 prof_dump_open(prof_dump_arg_t *arg, const char *filename) {
-	arg->prof_dump_fd = prof_dump_open_file(filename, 0644);
+	arg->prof_dump_fd = prof_dump_open_file(filename, 0600);
 	prof_dump_check_possible_error(arg, arg->prof_dump_fd == -1,
 	    "<jemalloc>: failed to open \"%s\"\n", filename);
 }

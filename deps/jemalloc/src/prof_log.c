@@ -642,7 +642,7 @@ prof_log_stop(tsdn_t *tsdn) {
 	if (prof_log_dummy) {
 		fd = 0;
 	} else {
-		fd = creat(log_filename, 0644);
+		fd = creat(log_filename, 0600);
 	}
 
 	if (fd == -1) {
