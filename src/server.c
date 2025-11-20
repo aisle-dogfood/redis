@@ -186,7 +186,7 @@ void serverLogRawFromHandler(int level, const char *msg) {
     if ((level&0xff) < server.verbosity || (log_to_stdout && server.daemonize))
         return;
     fd = log_to_stdout ? STDOUT_FILENO :
-                         open(server.logfile, O_APPEND|O_CREAT|O_WRONLY, 0644);
+                         open(server.logfile, O_APPEND|O_CREAT|O_WRONLY, 0600);
     if (fd == -1) return;
     if (level & LL_RAW) {
         if (write(fd,msg,strlen(msg)) == -1) goto err;
