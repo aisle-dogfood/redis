@@ -3227,6 +3227,11 @@ void sentinelConfigSetCommand(client *c) {
         }
         val = c->argv[++i];
 
+        /* Redact sensitive credentials to prevent exposure in logs/slowlog/monitor */
+        if (!strcasecmp(option, "sentinel-user") || !strcasecmp(option, "sentinel-pass")) {
+            redactClientCommandArgument(c, i);
+        }
+
         if (!strcasecmp(option, "resolve-hostnames")) {
             if ((yesnotoi(val->ptr)) == -1) goto badfmt;
         } else if (!strcasecmp(option, "announce-hostnames")) {
@@ -3345,13 +3350,15 @@ void sentinelConfigGetCommand(client *c) {
         }
         if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) {
             addReplyBulkCString(c, "sentinel-user");
-            addReplyBulkCString(c, sentinel.sentinel_auth_user ? sentinel.sentinel_auth_user : "");
+            /* Redact sensitive credential to prevent exposure */
+            addReplyBulkCString(c, "");
             dictAdd(d, "sentinel-user", NULL);
             matches++;
         }
         if (stringmatch(pattern, "sentinel-pass", 1) && !dictFind(d, "sentinel-pass")) {
             addReplyBulkCString(c, "sentinel-pass");
-            addReplyBulkCString(c, sentinel.sentinel_auth_pass ? sentinel.sentinel_auth_pass : "");
+            /* Redact sensitive credential to prevent exposure */
+            addReplyBulkCString(c, "");
             dictAdd(d, "sentinel-pass", NULL);
             matches++;
         }
