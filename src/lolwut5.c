@@ -144,6 +144,23 @@ void lolwut5Command(client *c) {
     if (squares_per_col < 1) squares_per_col = 1;
     if (squares_per_col > 200) squares_per_col = 200;
 
+    /* Compute the canvas size to prevent excessive memory allocation.
+     * We replicate the calculation from lwDrawSchotter to validate the
+     * total canvas size before allocation. */
+    int canvas_width = cols * 2;
+    int padding = canvas_width > 4 ? 2 : 0;
+    float square_side = (float)(canvas_width - padding * 2) / squares_per_row;
+    int canvas_height = square_side * squares_per_col + padding * 2;
+    
+    /* Cap the total canvas size to prevent memory exhaustion.
+     * A limit of 2 million pixels (2MB) is generous for terminal art
+     * while preventing denial-of-service attacks. */
+    long long total_pixels = (long long)canvas_width * (long long)canvas_height;
+    if (total_pixels > 2000000) {
+        addReplyError(c, "LOLWUT canvas size too large");
+        return;
+    }
+
     /* Generate some computer art and reply. */
     lwCanvas *canvas = lwDrawSchotter(cols,squares_per_row,squares_per_col);
     sds rendered = renderCanvas(canvas);
