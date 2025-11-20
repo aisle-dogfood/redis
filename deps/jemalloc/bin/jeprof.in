@@ -4524,7 +4524,8 @@ sub DebuggingLibrary {
   
   my $readelf = '';
   if (!$main::gave_up_on_elfutils) {
-    $readelf = qx/eu-readelf -n ${file}/;
+    my $cmd = ShellEscape("eu-readelf", "-n", $file);
+    $readelf = qx/$cmd/;
     if ($?) {
       print STDERR "Cannot run eu-readelf. To use --debug-syms-by-id you must be on Linux, with elfutils installed.\n";
       $main::gave_up_on_elfutils = 1;
