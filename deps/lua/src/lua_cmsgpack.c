@@ -118,7 +118,8 @@ mp_buf *mp_buf_new(lua_State *L) {
 void mp_buf_append(lua_State *L, mp_buf *buf, const unsigned char *s, size_t len) {
     if (buf->free < len) {
         size_t newsize = buf->len+len;
-        if (newsize < buf->len || newsize >= SIZE_MAX/2) abort();
+        if (newsize < buf->len || newsize >= SIZE_MAX/2)
+            luaL_error(L, "MessagePack encoding: buffer size overflow");
         newsize *= 2;
 
         buf->b = (unsigned char*)mp_realloc(L, buf->b, buf->len + buf->free, newsize);
@@ -831,7 +832,8 @@ int mp_unpack_full(lua_State *L, lua_Integer limit, lua_Integer offset) {
          * subtract the entire buffer size from the unprocessed size
          * to get our next start offset */
         size_t new_offset = len - c.left;
-        if (new_offset > LONG_MAX) abort();
+        if (new_offset > LONG_MAX)
+            return luaL_error(L, "MessagePack decoding: offset overflow");
 
         luaL_checkstack(L, 1, "in function mp_unpack_full");
 
