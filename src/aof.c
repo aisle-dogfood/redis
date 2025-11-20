@@ -545,7 +545,7 @@ int writeAofManifestFile(sds buf) {
     sds tmp_am_name = getTempAofManifestFileName();
     sds tmp_am_filepath = makePath(server.aof_dirname, tmp_am_name);
 
-    int fd = open(tmp_am_filepath, O_WRONLY|O_TRUNC|O_CREAT, 0644);
+    int fd = open(tmp_am_filepath, O_WRONLY|O_TRUNC|O_CREAT|O_EXCL|O_NOFOLLOW, 0644);
     if (fd == -1) {
         serverLog(LL_WARNING, "Can't open the AOF manifest file %s: %s",
             tmp_am_name, strerror(errno));
@@ -756,7 +756,7 @@ void aofOpenIfNeededOnServerStart(void) {
 
     /* Here we should use 'O_APPEND' flag. */
     sds aof_filepath = makePath(server.aof_dirname, aof_name);
-    server.aof_fd = open(aof_filepath, O_WRONLY|O_APPEND|O_CREAT, 0644);
+    server.aof_fd = open(aof_filepath, O_WRONLY|O_APPEND|O_CREAT|O_NOFOLLOW, 0644);
     sdsfree(aof_filepath);
     if (server.aof_fd == -1) {
         serverLog(LL_WARNING, "Can't open the append-only file %s: %s",
@@ -820,7 +820,7 @@ int openNewIncrAofForAppend(void) {
         new_aof_name = sdsdup(getNewIncrAofName(temp_am, server.master_repl_offset));
     }
     sds new_aof_filepath = makePath(server.aof_dirname, new_aof_name);
-    newfd = open(new_aof_filepath, O_WRONLY|O_TRUNC|O_CREAT, 0644);
+    newfd = open(new_aof_filepath, O_WRONLY|O_TRUNC|O_CREAT|O_EXCL|O_NOFOLLOW, 0644);
     sdsfree(new_aof_filepath);
     if (newfd == -1) {
         serverLog(LL_WARNING, "Can't open the append-only file %s: %s",
@@ -2465,13 +2465,20 @@ int rewriteAppendOnlyFile(char *filename) {
     rio aof;
     FILE *fp = NULL;
     char tmpfile[256];
+    int fd;
 
     /* Note that we have to use a different temp name here compared to the
      * one used by rewriteAppendOnlyFileBackground() function. */
     snprintf(tmpfile,256,"temp-rewriteaof-%d.aof", (int) getpid());
-    fp = fopen(tmpfile,"w");
-    if (!fp) {
+    fd = open(tmpfile, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0644);
+    if (fd == -1) {
         serverLog(LL_WARNING, "Opening the temp file for AOF rewrite in rewriteAppendOnlyFile(): %s", strerror(errno));
+        return C_ERR;
+    }
+    fp = fdopen(fd, "w");
+    if (!fp) {
+        serverLog(LL_WARNING, "Error calling fdopen for temp file for AOF rewrite in rewriteAppendOnlyFile(): %s", strerror(errno));
+        close(fd);
         return C_ERR;
     }
 
