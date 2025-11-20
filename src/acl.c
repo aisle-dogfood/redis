@@ -1820,6 +1820,28 @@ int ACLUserCheckCmdWithUnrestrictedKeyAccess(user *u, struct redisCommand *cmd, 
     return 0;
 }
 
+/* Check if a user has full privileges (both ALLKEYS and ALLCOMMANDS in any selector).
+ * This is used to determine if the user should have access to sensitive information.
+ * Returns 1 if the user has full privileges, 0 otherwise. 
+ * If the user is NULL, returns 1 (root/superuser). */
+int ACLUserHasFullPrivileges(user *u) {
+    listIter li;
+    listNode *ln;
+
+    /* If there is no associated user, the connection has full privileges. */
+    if (u == NULL) return 1;
+
+    /* Check if any selector has both ALLKEYS and ALLCOMMANDS flags */
+    listRewind(u->selectors, &li);
+    while ((ln = listNext(&li))) {
+        aclSelector *s = (aclSelector *) listNodeValue(ln);
+        if ((s->flags & SELECTOR_FLAG_ALLKEYS) && (s->flags & SELECTOR_FLAG_ALLCOMMANDS)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Check if the channel can be accessed by the client according to
  * the ACLs associated with the specified user.
  *
