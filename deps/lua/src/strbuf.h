@@ -30,6 +30,8 @@
  * Dynamic: True if created via strbuf_new()
  */
 
+typedef struct lua_State lua_State;
+
 typedef struct {
     char *buf;
     size_t size;
@@ -37,6 +39,7 @@ typedef struct {
     int dynamic;
     int reallocs;
     int debug;
+    lua_State *l;
 } strbuf_t;
 
 #ifndef STRBUF_DEFAULT_SIZE
@@ -44,8 +47,8 @@ typedef struct {
 #endif
 
 /* Initialise */
-extern strbuf_t *strbuf_new(size_t len);
-extern void strbuf_init(strbuf_t *s, size_t len);
+extern strbuf_t *strbuf_new(size_t len, lua_State *l);
+extern void strbuf_init(strbuf_t *s, size_t len, lua_State *l);
 
 /* Release */
 extern void strbuf_free(strbuf_t *s);

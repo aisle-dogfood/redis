@@ -29,20 +29,30 @@
 #include <stdint.h>
 
 #include "strbuf.h"
+#include "lua.h"
+#include "lauxlib.h"
 
-static void die(const char *fmt, ...)
+static void die(strbuf_t *s, const char *fmt, ...)
 {
     va_list arg;
+    char buffer[512];
 
     va_start(arg, fmt);
-    vfprintf(stderr, fmt, arg);
+    vsnprintf(buffer, sizeof(buffer), fmt, arg);
     va_end(arg);
-    fprintf(stderr, "\n");
 
+    /* If we have a Lua state, throw a Lua error instead of aborting */
+    if (s && s->l) {
+        luaL_error(s->l, "%s", buffer);
+        /* luaL_error never returns */
+    }
+
+    /* Fallback: print to stderr and abort (should not happen in normal usage) */
+    fprintf(stderr, "%s\n", buffer);
     abort();
 }
 
-void strbuf_init(strbuf_t *s, size_t len)
+void strbuf_init(strbuf_t *s, size_t len, lua_State *l)
 {
     size_t size;
 
@@ -51,30 +61,31 @@ void strbuf_init(strbuf_t *s, size_t len)
     else
         size = len + 1;
     if (size < len)
-        die("Overflow, len: %zu", len);
+        die(NULL, "Overflow, len: %zu", len);
     s->buf = NULL;
     s->size = size;
     s->length = 0;
     s->dynamic = 0;
     s->reallocs = 0;
     s->debug = 0;
+    s->l = l;
 
     s->buf = malloc(size);
     if (!s->buf)
-        die("Out of memory");
+        die(s, "Out of memory");
 
     strbuf_ensure_null(s);
 }
 
-strbuf_t *strbuf_new(size_t len)
+strbuf_t *strbuf_new(size_t len, lua_State *l)
 {
     strbuf_t *s;
 
     s = malloc(sizeof(strbuf_t));
     if (!s)
-        die("Out of memory");
+        die(NULL, "Out of memory");
 
-    strbuf_init(s, len);
+    strbuf_init(s, len, l);
 
     /* Dynamic strbuf allocation / deallocation */
     s->dynamic = 1;
@@ -127,12 +138,12 @@ static size_t calculate_new_size(strbuf_t *s, size_t len)
     size_t reqsize, newsize;
 
     if (len <= 0)
-        die("BUG: Invalid strbuf length requested");
+        die(s, "BUG: Invalid strbuf length requested");
 
     /* Ensure there is room for optional NULL termination */
     reqsize = len + 1;
     if (reqsize < len)
-        die("Overflow, len: %zu", len);
+        die(s, "Overflow, len: %zu", len);
 
     /* If the user has requested to shrink the buffer, do it exactly */
     if (s->size > reqsize)
@@ -148,7 +159,7 @@ static size_t calculate_new_size(strbuf_t *s, size_t len)
     }
 
     if (newsize < reqsize)
-        die("BUG: strbuf length would overflow, len: %zu", len);
+        die(s, "BUG: strbuf length would overflow, len: %zu", len);
 
     return newsize;
 }
@@ -170,7 +181,7 @@ void strbuf_resize(strbuf_t *s, size_t len)
     s->size = newsize;
     s->buf = realloc(s->buf, s->size);
     if (!s->buf)
-        die("Out of memory, len: %zu", len);
+        die(s, "Out of memory, len: %zu", len);
     s->reallocs++;
 }
 
