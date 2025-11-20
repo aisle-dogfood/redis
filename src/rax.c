@@ -907,18 +907,23 @@ int raxFind(rax *rax, unsigned char *s, size_t len, void **value) {
 
 /* Return the memory address where the 'parent' node stores the specified
  * 'child' pointer, so that the caller can update the pointer with another
- * one if needed. The function assumes it will find a match, otherwise the
- * operation is an undefined behavior (it will continue scanning the
- * memory without any bound checking). */
+ * one if needed. The function will assert if the child is not found in the
+ * parent, as this indicates data structure corruption. */
 raxNode **raxFindParentLink(raxNode *parent, raxNode *child) {
     raxNode **cp = raxNodeFirstChildPtr(parent);
     raxNode *c;
-    while(1) {
+    /* Compressed nodes have exactly 1 child, non-compressed have parent->size children */
+    size_t numchildren = parent->iscompr ? 1 : parent->size;
+    size_t i;
+    for (i = 0; i < numchildren; i++) {
         memcpy(&c,cp,sizeof(c));
-        if (c == child) break;
+        if (c == child) return cp;
         cp++;
     }
-    return cp;
+    /* If we reach here, the child was not found in parent - this indicates
+     * data structure corruption. Fail fast with assertion. */
+    assert(0 && "raxFindParentLink: child not found in parent");
+    return NULL; /* Unreachable, but silences compiler warnings */
 }
 
 /* Low level child removal from node. The new node pointer (after the child
