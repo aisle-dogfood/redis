@@ -1730,7 +1730,7 @@ static int cache_exist(int fd) {
 
 static void test_reclaimFilePageCache(void) {
     char *tmpfile = "/tmp/redis-reclaim-cache-test";
-    int fd = open(tmpfile, O_RDWR|O_CREAT, 0644);
+    int fd = open(tmpfile, O_RDWR|O_CREAT, 0600);
     assert(fd >= 0);
 
     /* test write file */

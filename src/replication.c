@@ -3105,7 +3105,7 @@ void syncWithMaster(connection *conn) {
         while(maxtries--) {
             snprintf(tmpfile,256,
                 "temp-%d.%ld.rdb",(int)server.unixtime,(long int)getpid());
-            dfd = open(tmpfile,O_CREAT|O_WRONLY|O_EXCL,0644);
+            dfd = open(tmpfile,O_CREAT|O_WRONLY|O_EXCL,0600);
             if (dfd != -1) break;
             sleep(1);
         }

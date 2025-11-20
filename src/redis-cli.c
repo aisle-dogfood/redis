@@ -8223,9 +8223,16 @@ static int clusterManagerCommandBackup(int argc, char **argv) {
     jsonpath = sdscat(jsonpath, "nodes.json");
     fflush(stdout);
     clusterManagerLogInfo("Saving cluster configuration to: %s\n", jsonpath);
-    FILE *out = fopen(jsonpath, "w+");
+    int fd = open(jsonpath, O_WRONLY|O_CREAT|O_TRUNC, 0600);
+    if (fd == -1) {
+        clusterManagerLogErr("Could not save nodes to: %s\n", jsonpath);
+        success = 0;
+        goto cleanup;
+    }
+    FILE *out = fdopen(fd, "w+");
     if (!out) {
         clusterManagerLogErr("Could not save nodes to: %s\n", jsonpath);
+        close(fd);
         success = 0;
         goto cleanup;
     }
@@ -8758,7 +8765,7 @@ static void getRDB(clusterManagerNode *node) {
     if (write_to_stdout) {
         fd = STDOUT_FILENO;
     } else {
-        fd = open(filename, O_CREAT|O_WRONLY, 0644);
+        fd = open(filename, O_CREAT|O_WRONLY, 0600);
         if (fd == -1) {
             fprintf(stderr, "Error opening '%s': %s\n", filename,
                 strerror(errno));
