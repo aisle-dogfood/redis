@@ -351,19 +351,24 @@ void *threaded_insert(void *ctxptr) {
 
     while(1) {
         pthread_mutex_lock(&ctx->FileAccessMutex);
-        if (fread(&wlen,2,1,ctx->fp) == 0) break;
-        pthread_mutex_unlock(&ctx->FileAccessMutex);
+        if (fread(&wlen,2,1,ctx->fp) == 0) {
+            pthread_mutex_unlock(&ctx->FileAccessMutex);
+            break;
+        }
         word = malloc(wlen+1);
         if (fread(word,wlen,1,ctx->fp) <= 0) {
+            pthread_mutex_unlock(&ctx->FileAccessMutex);
             perror("Unexpected EOF");
             exit(1);
         }
 
         word[wlen] = 0;
         if (fread(v,300*sizeof(float),1,ctx->fp) <= 0) {
+            pthread_mutex_unlock(&ctx->FileAccessMutex);
             perror("Unexpected EOF");
             exit(1);
         }
+        pthread_mutex_unlock(&ctx->FileAccessMutex);
 
         // Check-and-set API that performs the costly scan for similar
         // nodes concurrently with other read threads, and finally
