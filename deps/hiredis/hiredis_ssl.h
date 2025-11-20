@@ -112,8 +112,11 @@ int redisInitOpenSSL(void);
  * certificate and private key files to use for authentication. They need to
  * be both specified or omitted.
  *
- * server_name is an optional and will be used as a server name indication
- * (SNI) TLS extension.
+ * server_name is optional and will be used for Server Name Indication (SNI)
+ * and hostname verification. When specified, the client will verify that the
+ * server certificate's subject or subject alternative names match this hostname,
+ * preventing man-in-the-middle attacks. It is strongly recommended to provide
+ * this parameter when connecting to a hostname (not an IP address).
  *
  * If error is non-null, it will be populated in case the context creation fails
  * (returning a NULL).

@@ -871,6 +871,8 @@ static int connTLSConnect(connection *conn_, const char *addr, int port, const c
     /* Check whether addr is an IP address, if not, use the value for Server Name Indication */
     if (inet_pton(AF_INET, addr, addr_buf) != 1 && inet_pton(AF_INET6, addr, addr_buf) != 1) {
         SSL_set_tlsext_host_name(conn->ssl, addr);
+        /* Enable hostname verification to prevent accepting certificates for different hostnames */
+        SSL_set1_host(conn->ssl, addr);
     }
 
     /* Initiate Socket connection first */

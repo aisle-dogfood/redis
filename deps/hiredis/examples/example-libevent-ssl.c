@@ -61,7 +61,7 @@ int main (int argc, char **argv) {
     redisInitOpenSSL();
 
     ssl = redisCreateSSLContext(caCert, NULL,
-            cert, certKey, NULL, &ssl_error);
+            cert, certKey, hostname, &ssl_error);
     if (!ssl) {
         printf("Error: %s\n", redisSSLContextGetError(ssl_error));
         return 1;
