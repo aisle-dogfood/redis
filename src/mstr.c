@@ -156,6 +156,8 @@ mstr mstrNewCopy(struct mstrKind *kind, mstr src, mstrFlags newFlags) {
 
         /* if the flag is set on both, then copy the metadata */
         for (int i = 0; flags1Shift != 0; ++i) {
+            /* Ensure we don't access beyond the metaSize array bounds */
+            assert(i < (int)NUM_MSTR_FLAGS);
             int isFlag1Set = flags1Shift & 0x1;
             int isFlag2Set = flags2Shift & 0x1;
 
@@ -204,6 +206,9 @@ void *mstrMetaRef(mstr s, struct mstrKind *kind, int flagIdx) {
     /* start iterating from flags backward */
     mstrFlags *pFlags = mstrFlagsRef(s);
     mstrFlags tmp = *pFlags;
+
+    /* Validate that flagIdx is within bounds to prevent out-of-bounds array access */
+    assert(flagIdx >= 0 && flagIdx < (int)NUM_MSTR_FLAGS);
 
     for (int i = 0 ; i <= flagIdx ; ++i) {
         if (tmp & 0x1) metaOffset += kind->metaSize[i];
@@ -277,6 +282,8 @@ static inline int mstrSumMetaLen(mstrKind *k, mstrFlags flags) {
     int total = 0;
     int i = 0 ;
     while (flags) {
+        /* Ensure we don't access beyond the metaSize array bounds */
+        assert(i < (int)NUM_MSTR_FLAGS);
         total += (flags & 0x1) ? k->metaSize[i] : 0;
         flags >>= 1;
         ++i;

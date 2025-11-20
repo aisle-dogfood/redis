@@ -130,6 +130,7 @@
 #include <sys/types.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <assert.h>
 
 /* Selective copy of ifndef from server.h instead of including it */
 #ifndef static_assert
@@ -208,7 +209,10 @@ size_t mstrlen(const mstr s);
 static inline int mstrIsMetaAttached(mstr s) { return s[-1] & MSTR_META_MASK; }
 
 /* return whether if a specific flag-index is set */
-static inline int mstrGetFlag(mstr s, int flagIdx) { return *mstrFlagsRef(s) & (1 << flagIdx); }
+static inline int mstrGetFlag(mstr s, int flagIdx) {
+    assert(flagIdx >= 0 && flagIdx < (int)NUM_MSTR_FLAGS);
+    return *mstrFlagsRef(s) & (1 << flagIdx);
+}
 
 /* DEBUG */
 void mstrPrint(mstr s, struct mstrKind *kind, int verbose);
