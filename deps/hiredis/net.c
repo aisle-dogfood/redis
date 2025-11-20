@@ -34,6 +34,7 @@
 
 #include "fmacros.h"
 #include <sys/types.h>
+#include <sys/time.h>
 #include <fcntl.h>
 #include <string.h>
 #include <errno.h>
@@ -273,6 +274,9 @@ static int redisContextTimeoutMsec(redisContext *c, long *result)
 
 static int redisContextWaitReady(redisContext *c, long msec) {
     struct pollfd   wfd[1];
+    struct timeval start_time, current_time;
+    long elapsed_msec, remaining_msec;
+    int use_timeout;
 
     wfd[0].fd     = c->fd;
     wfd[0].events = POLLOUT;
@@ -280,15 +284,55 @@ static int redisContextWaitReady(redisContext *c, long msec) {
     if (errno == EINPROGRESS) {
         int res;
 
-        if ((res = poll(wfd, 1, msec)) == -1) {
-            __redisSetErrorFromErrno(c, REDIS_ERR_IO, "poll(2)");
-            redisNetClose(c);
-            return REDIS_ERR;
-        } else if (res == 0) {
-            errno = ETIMEDOUT;
-            __redisSetErrorFromErrno(c,REDIS_ERR_IO,NULL);
-            redisNetClose(c);
-            return REDIS_ERR;
+        /* Track start time if timeout is specified */
+        use_timeout = (msec >= 0);
+        if (use_timeout) {
+            gettimeofday(&start_time, NULL);
+            remaining_msec = msec;
+        } else {
+            remaining_msec = -1;
+        }
+
+        /* Retry loop to handle EINTR */
+        while (1) {
+            res = poll(wfd, 1, remaining_msec);
+
+            if (res == -1) {
+                /* Retry on EINTR, fail on other errors */
+                if (errno == EINTR) {
+                    if (use_timeout) {
+                        /* Calculate elapsed time and adjust timeout */
+                        gettimeofday(&current_time, NULL);
+                        elapsed_msec = ((current_time.tv_sec - start_time.tv_sec) * 1000) +
+                                       ((current_time.tv_usec - start_time.tv_usec) / 1000);
+                        remaining_msec = msec - elapsed_msec;
+
+                        /* Check if we've exceeded the timeout */
+                        if (remaining_msec <= 0) {
+                            errno = ETIMEDOUT;
+                            __redisSetErrorFromErrno(c, REDIS_ERR_IO, NULL);
+                            redisNetClose(c);
+                            return REDIS_ERR;
+                        }
+                    }
+                    /* Continue retry loop */
+                    continue;
+                } else {
+                    /* Genuine I/O error, not EINTR */
+                    __redisSetErrorFromErrno(c, REDIS_ERR_IO, "poll(2)");
+                    redisNetClose(c);
+                    return REDIS_ERR;
+                }
+            } else if (res == 0) {
+                /* Timeout */
+                errno = ETIMEDOUT;
+                __redisSetErrorFromErrno(c, REDIS_ERR_IO, NULL);
+                redisNetClose(c);
+                return REDIS_ERR;
+            } else {
+                /* Success - poll returned > 0 */
+                break;
+            }
         }
 
         if (redisCheckConnectDone(c, &res) != REDIS_OK || res == 0) {
