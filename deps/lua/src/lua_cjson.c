@@ -316,7 +316,7 @@ static int json_cfg_encode_keep_buffer(lua_State *l)
     /* Init / free the buffer if the setting has changed */
     if (old_value ^ cfg->encode_keep_buffer) {
         if (cfg->encode_keep_buffer)
-            strbuf_init(&cfg->encode_buf, 0);
+            strbuf_init(&cfg->encode_buf, 0, l);
         else
             strbuf_free(&cfg->encode_buf);
     }
@@ -395,7 +395,7 @@ static void json_create_config(lua_State *l)
     cfg->encode_number_precision = DEFAULT_ENCODE_NUMBER_PRECISION;
 
 #if DEFAULT_ENCODE_KEEP_BUFFER > 0
-    strbuf_init(&cfg->encode_buf, 0);
+    strbuf_init(&cfg->encode_buf, 0, l);
 #endif
 
     /* Decoding init */
@@ -474,7 +474,7 @@ static void json_append_string(lua_State *l, strbuf_t *json, int lindex)
      * If there are any excess pages, they won't be hit anyway.
      * This gains ~5% speedup. */
     if (len > SIZE_MAX / 6 - 3)
-        abort(); /* Overflow check */
+        luaL_error(l, "String too long for encoding (overflow check)");
     strbuf_ensure_empty_length(json, len * 6 + 2);
 
     strbuf_append_char_unsafe(json, '\"');
@@ -715,7 +715,7 @@ static int json_encode(lua_State *l)
     if (!cfg->encode_keep_buffer) {
         /* Use private buffer */
         encode_buf = &local_encode_buf;
-        strbuf_init(encode_buf, 0);
+        strbuf_init(encode_buf, 0, l);
     } else {
         /* Reuse existing buffer */
         encode_buf = &cfg->encode_buf;
@@ -1276,7 +1276,7 @@ static int json_decode(lua_State *l)
     /* Ensure the temporary buffer can hold the entire string.
      * This means we no longer need to do length checks since the decoded
      * string must be smaller than the entire json string */
-    json.tmp = strbuf_new(json_len);
+    json.tmp = strbuf_new(json_len, l);
 
     json_next_token(&json, &token);
     json_process_value(l, &json, &token);
