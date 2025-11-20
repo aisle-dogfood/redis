@@ -438,7 +438,7 @@ start_server {tags {"acl external:skip"}} {
     } {}
 
     test {ACLs including of a type includes also subcommands} {
-        r ACL setuser newuser -@all +del +acl +@stream
+        r ACL setuser newuser -@all +del +acl +@stream +@dangerous
         r DEL key
         r XADD key * field value
         r XINFO STREAM key
