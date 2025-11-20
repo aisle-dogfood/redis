@@ -870,7 +870,17 @@ static int connTLSConnect(connection *conn_, const char *addr, int port, const c
 
     /* Check whether addr is an IP address, if not, use the value for Server Name Indication */
     if (inet_pton(AF_INET, addr, addr_buf) != 1 && inet_pton(AF_INET6, addr, addr_buf) != 1) {
+        /* Set SNI (Server Name Indication) */
         SSL_set_tlsext_host_name(conn->ssl, addr);
+        
+        /* Enable hostname verification to prevent accepting certificates for wrong hostnames */
+#if defined(SSL_set1_host)
+        if (!SSL_set1_host(conn->ssl, addr)) {
+            ERR_clear_error();
+            return C_ERR;
+        }
+        SSL_set_hostflags(conn->ssl, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+#endif
     }
 
     /* Initiate Socket connection first */
