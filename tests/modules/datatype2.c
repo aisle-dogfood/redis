@@ -454,9 +454,19 @@ int MemAllocAndWrite_RedisCommand(RedisModuleCtx *ctx, RedisModuleString **argv,
         return RedisModule_WrongArity(ctx);
     }
 
+    /* Validate that argc follows the pattern: 3 + 2*k (key, block_num, then k pairs) */
+    if ((argc - 3) % 2 != 0) {
+        return RedisModule_ReplyWithError(ctx, "ERR wrong number of arguments: expected (block_index, data) pairs");
+    }
+
     long long block_num;
     if ((RedisModule_StringToLongLong(argv[2], &block_num) != REDISMODULE_OK) || block_num <= 0) {
         return RedisModule_ReplyWithError(ctx, "ERR invalid block_num: must be a value greater than 0");
+    }
+
+    /* Validate block_num doesn't exceed mask width (64 bits for uint64_t) */
+    if (block_num > 64) {
+        return RedisModule_ReplyWithError(ctx, "ERR invalid block_num: must not exceed 64");
     }
 
     RedisModuleKey *key = RedisModule_OpenKey(ctx, argv[1], REDISMODULE_READ | REDISMODULE_WRITE);
@@ -480,11 +490,25 @@ int MemAllocAndWrite_RedisCommand(RedisModuleCtx *ctx, RedisModuleString **argv,
     o->mask = 0;
     o->size = block_num;
 
-    int i = 3;
-    long long block_index;
-    for (; i < argc; i++) {
-        /* Security is guaranteed internally, so no security check. */
-        RedisModule_StringToLongLong(argv[i], &block_index);
+    /* Process (block_index, data) pairs */
+    for (int i = 3; i < argc; i += 2) {
+        long long block_index;
+        
+        /* Validate block_index conversion */
+        if (RedisModule_StringToLongLong(argv[i], &block_index) != REDISMODULE_OK) {
+            return RedisModule_ReplyWithError(ctx, "ERR invalid block_index: must be a valid integer");
+        }
+        
+        /* Bounds check block_index */
+        if (block_index < 0 || block_index >= block_num) {
+            return RedisModule_ReplyWithError(ctx, "ERR block_index out of range: must be >= 0 and < block_num");
+        }
+        
+        /* Additional check for mask width (uint64_t is 64 bits) */
+        if (block_index >= 64) {
+            return RedisModule_ReplyWithError(ctx, "ERR block_index out of range: must be < 64");
+        }
+        
         size_t len;
         const char * buf = RedisModule_StringPtrLen(argv[i + 1], &len);
         MemBlockWrite(mem, block_index, buf, len);
