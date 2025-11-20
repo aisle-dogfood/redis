@@ -5833,14 +5833,34 @@ void totalNumberOfStatefulKeys(unsigned long *blocking_keys, unsigned long *bloc
         *watched_keys = wkeys;
 }
 
+/* Helper function to determine if a client can see sensitive INFO fields.
+ * Returns 1 if the client should see sensitive information (run_id, executable, config_file),
+ * 0 otherwise. When client is NULL (internal/admin use), always returns 1. */
+static int clientCanSeeSensitiveInfo(client *c) {
+    /* No client context means internal/admin use - show everything */
+    if (c == NULL) return 1;
+    
+    /* If client is not authenticated, don't show sensitive info */
+    if (!c->authenticated) return 0;
+    
+    /* Check if the user has full privileges (both ALLKEYS and ALLCOMMANDS).
+     * This also handles the case where c->user is NULL (root/superuser). */
+    return ACLUserHasFullPrivileges(c->user);
+}
+
 /* Create the string returned by the INFO command. This is decoupled
  * by the INFO command itself as we need to report the same information
- * on memory corruption problems. */
-sds genRedisInfoString(dict *section_dict, int all_sections, int everything) {
+ * on memory corruption problems. 
+ * 
+ * The client parameter is used to determine whether to show sensitive
+ * information (run_id, executable, config_file). Pass NULL for internal/admin
+ * use to show all information. */
+sds genRedisInfoString(dict *section_dict, int all_sections, int everything, client *c) {
     sds info = sdsempty();
     time_t uptime = server.unixtime-server.stat_starttime;
     int j;
     int sections = 0;
+    int show_sensitive = clientCanSeeSensitiveInfo(c);
     if (everything) all_sections = 1;
 
     /* Server */
@@ -5885,17 +5905,31 @@ sds genRedisInfoString(dict *section_dict, int all_sections, int everything) {
             "atomicvar_api:%s\r\n", REDIS_ATOMIC_API,
             "gcc_version:%s\r\n", GNUC_VERSION_STR,
             "process_id:%I\r\n", (int64_t) getpid(),
-            "process_supervised:%s\r\n", supervised,
-            "run_id:%s\r\n", server.runid,
+            "process_supervised:%s\r\n", supervised));
+        
+        /* Only show sensitive fields to privileged users */
+        if (show_sensitive) {
+            info = sdscatfmt(info, FMTARGS(
+                "run_id:%s\r\n", server.runid));
+        }
+        
+        info = sdscatfmt(info, FMTARGS(
             "tcp_port:%i\r\n", server.port ? server.port : server.tls_port,
             "server_time_usec:%I\r\n", (int64_t)server.ustime,
             "uptime_in_seconds:%I\r\n", (int64_t)uptime,
             "uptime_in_days:%I\r\n", (int64_t)(uptime/(3600*24)),
             "hz:%i\r\n", server.hz,
             "configured_hz:%i\r\n", server.config_hz,
-            "lru_clock:%u\r\n", server.lruclock,
-            "executable:%s\r\n", server.executable ? server.executable : "",
-            "config_file:%s\r\n", server.configfile ? server.configfile : "",
+            "lru_clock:%u\r\n", server.lruclock));
+        
+        /* Only show sensitive executable and config file paths to privileged users */
+        if (show_sensitive) {
+            info = sdscatfmt(info, FMTARGS(
+                "executable:%s\r\n", server.executable ? server.executable : "",
+                "config_file:%s\r\n", server.configfile ? server.configfile : ""));
+        }
+        
+        info = sdscatfmt(info, FMTARGS(
             "io_threads_active:%i\r\n", server.io_threads_active));
 
         /* Conditional properties */
@@ -6560,7 +6594,7 @@ void infoCommand(client *c) {
     int all_sections = 0;
     int everything = 0;
     dict *sections_dict = genInfoSectionDict(c->argv+1, c->argc-1, NULL, &all_sections, &everything);
-    sds info = genRedisInfoString(sections_dict, all_sections, everything);
+    sds info = genRedisInfoString(sections_dict, all_sections, everything, c);
     addReplyVerbatim(c,info,sdslen(info),"txt");
     sdsfree(info);
     releaseInfoSectionDict(sections_dict);
