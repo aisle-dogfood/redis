@@ -1156,7 +1156,7 @@ int hashTypeSetExInit(robj *key, kvobj *o, client *c, redisDb *db,
 
     /* Take care that HASH support expiration */
     if (o->encoding == OBJ_ENCODING_LISTPACK) {
-        hashTypeConvert(o, OBJ_ENCODING_LISTPACK_EX, &c->db->hexpires);
+        hashTypeConvert(o, OBJ_ENCODING_LISTPACK_EX, &db->hexpires);
     } else if (o->encoding == OBJ_ENCODING_HT) {
         /* Take care dict has HFE metadata */
         if (!isDictWithMetaHFE(ht)) {
