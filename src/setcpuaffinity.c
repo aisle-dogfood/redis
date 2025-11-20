@@ -100,6 +100,10 @@ void setcpuaffinity(const char *cpulist) {
         if (next_num(p, &end, &a) != 0)
             return;
 
+        /* Validate that 'a' is within valid CPU bounds */
+        if (a < 0 || a >= CPU_SETSIZE)
+            return;
+
         b = a;
         s = 1;
         p = end;
@@ -109,6 +113,10 @@ void setcpuaffinity(const char *cpulist) {
 
         if (c1 != NULL && (c2 == NULL || c1 < c2)) {
             if (next_num(c1, &end, &b) != 0)
+                return;
+
+            /* Validate that 'b' is within valid CPU bounds */
+            if (b < 0 || b >= CPU_SETSIZE)
                 return;
 
             c1 = end && *end ? next_token(end, ':') : NULL;
@@ -125,6 +133,9 @@ void setcpuaffinity(const char *cpulist) {
             return;
 
         while (a <= b) {
+            /* Additional bounds check before CPU_SET to prevent out-of-bounds write */
+            if (a >= CPU_SETSIZE)
+                break;
 #ifndef __NetBSD__
             CPU_SET(a, &cpuset);
 #else
