@@ -112,6 +112,18 @@ int geohashBoundingBox(GeoShape *shape, double *bounds) {
     bounds[2] = southern_hemisphere ? longitude+long_delta_bottom : longitude+long_delta_top;
     bounds[1] = latitude - lat_delta;
     bounds[3] = latitude + lat_delta;
+
+    /* Clamp bounds to valid ranges to prevent invalid coordinates,
+     * especially near poles and the anti-meridian (±180°) */
+    if (bounds[0] < GEO_LONG_MIN) bounds[0] = GEO_LONG_MIN;
+    if (bounds[0] > GEO_LONG_MAX) bounds[0] = GEO_LONG_MAX;
+    if (bounds[2] < GEO_LONG_MIN) bounds[2] = GEO_LONG_MIN;
+    if (bounds[2] > GEO_LONG_MAX) bounds[2] = GEO_LONG_MAX;
+    if (bounds[1] < GEO_LAT_MIN) bounds[1] = GEO_LAT_MIN;
+    if (bounds[1] > GEO_LAT_MAX) bounds[1] = GEO_LAT_MAX;
+    if (bounds[3] < GEO_LAT_MIN) bounds[3] = GEO_LAT_MIN;
+    if (bounds[3] > GEO_LAT_MAX) bounds[3] = GEO_LAT_MAX;
+
     return 1;
 }
 
