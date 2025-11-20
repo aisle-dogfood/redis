@@ -1533,9 +1533,24 @@ static int rdbSaveInternal(int req, const char *filename, rdbSaveInfo *rsi, int 
     int saved_errno;
     char *err_op;    /* For a detailed log */
 
-    FILE *fp = fopen(filename,"w");
+    int fd = open(filename, O_CREAT|O_WRONLY|O_TRUNC, 0600);
+    if (fd == -1) {
+        saved_errno = errno;
+        char *str_err = strerror(errno);
+        char *cwdp = getcwd(cwd,MAXPATHLEN);
+        serverLog(LL_WARNING,
+            "Failed opening the temp RDB file %s (in server root dir %s) "
+            "for saving: %s",
+            filename,
+            cwdp ? cwdp : "unknown",
+            str_err);
+        errno = saved_errno;
+        return C_ERR;
+    }
+    FILE *fp = fdopen(fd, "w");
     if (!fp) {
         saved_errno = errno;
+        close(fd);
         char *str_err = strerror(errno);
         char *cwdp = getcwd(cwd,MAXPATHLEN);
         serverLog(LL_WARNING,
