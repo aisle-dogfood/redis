@@ -186,7 +186,7 @@ void serverLogRawFromHandler(int level, const char *msg) {
     if ((level&0xff) < server.verbosity || (log_to_stdout && server.daemonize))
         return;
     fd = log_to_stdout ? STDOUT_FILENO :
-                         open(server.logfile, O_APPEND|O_CREAT|O_WRONLY, 0644);
+                         open(server.logfile, O_APPEND|O_CREAT|O_WRONLY, 0600);
     if (fd == -1) return;
     if (level & LL_RAW) {
         if (write(fd,msg,strlen(msg)) == -1) goto err;
@@ -6642,12 +6642,18 @@ void createPidFile(void) {
     if (!server.pidfile) server.pidfile = zstrdup(CONFIG_DEFAULT_PID_FILE);
 
     /* Try to write the pid file in a best-effort way. */
-    FILE *fp = fopen(server.pidfile,"w");
+    int fd = open(server.pidfile, O_WRONLY|O_CREAT|O_TRUNC, 0600);
+    if (fd == -1) {
+        serverLog(LL_WARNING, "Failed to write PID file: %s", strerror(errno));
+        return;
+    }
+    FILE *fp = fdopen(fd, "w");
     if (fp) {
         fprintf(fp,"%d\n",(int)getpid());
         fclose(fp);
     } else {
         serverLog(LL_WARNING, "Failed to write PID file: %s", strerror(errno));
+        close(fd);
     }
 }
 

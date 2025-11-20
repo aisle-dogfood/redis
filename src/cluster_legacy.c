@@ -696,7 +696,7 @@ int clusterSaveConfig(int do_fsync) {
     /* Create a temp file with the new content. */
     tmpfilename = sdscatfmt(sdsempty(),"%s.tmp-%i-%I",
         server.cluster_configfile,(int) getpid(),mstime());
-    if ((fd = open(tmpfilename,O_WRONLY|O_CREAT,0644)) == -1) {
+    if ((fd = open(tmpfilename,O_WRONLY|O_CREAT,0600)) == -1) {
         serverLog(LL_WARNING,"Could not open temp cluster config file: %s",strerror(errno));
         goto cleanup;
     }
@@ -766,7 +766,7 @@ int clusterLockConfig(char *filename) {
     /* To lock it, we need to open the file in a way it is created if
      * it does not exist, otherwise there is a race condition with other
      * processes. */
-    int fd = open(filename,O_WRONLY|O_CREAT|O_CLOEXEC,0644);
+    int fd = open(filename,O_WRONLY|O_CREAT|O_CLOEXEC,0600);
     if (fd == -1) {
         serverLog(LL_WARNING,
             "Can't open %s in order to acquire a lock: %s",
