@@ -47,6 +47,18 @@ int cliSecureConnection(redisContext *c, cliSSLconfig config, const char **err) 
             goto error;
         }
         SSL_CTX_set_options(ssl_ctx, SSL_OP_NO_SSLv2 | SSL_OP_NO_SSLv3);
+        
+        /* Enforce minimum TLS version 1.2 to prevent use of legacy protocols */
+#if defined(SSL_CTX_set_min_proto_version)
+        if (!SSL_CTX_set_min_proto_version(ssl_ctx, TLS1_2_VERSION)) {
+            *err = "Failed to set minimum TLS version";
+            goto error;
+        }
+#else
+        /* Fallback for older OpenSSL versions: explicitly disable TLS 1.0 and 1.1 */
+        SSL_CTX_set_options(ssl_ctx, SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1);
+#endif
+        
         SSL_CTX_set_verify(ssl_ctx, config.skip_cert_verify ? SSL_VERIFY_NONE : SSL_VERIFY_PEER, NULL);
 
         if (config.cacert || config.cacertdir) {
@@ -88,10 +100,26 @@ int cliSecureConnection(redisContext *c, cliSSLconfig config, const char **err) 
         return REDIS_ERR;
     }
 
-    if (config.sni && !SSL_set_tlsext_host_name(ssl, config.sni)) {
-        *err = "Failed to configure SNI";
-        SSL_free(ssl);
-        return REDIS_ERR;
+    if (config.sni) {
+        /* Set SNI (Server Name Indication) */
+        if (!SSL_set_tlsext_host_name(ssl, config.sni)) {
+            *err = "Failed to configure SNI";
+            SSL_free(ssl);
+            return REDIS_ERR;
+        }
+        
+        /* Enable hostname verification to prevent accepting certificates for wrong hostnames.
+         * Only enforce if certificate verification is enabled. */
+        if (!config.skip_cert_verify) {
+#if defined(SSL_set1_host)
+            if (!SSL_set1_host(ssl, config.sni)) {
+                *err = "Failed to configure hostname verification";
+                SSL_free(ssl);
+                return REDIS_ERR;
+            }
+            SSL_set_hostflags(ssl, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+#endif
+        }
     }
 
     return redisInitiateSSL(c, ssl);
