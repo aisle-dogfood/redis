@@ -2365,7 +2365,7 @@ int main(int argc, char **argv) {
     if (cfg.ssl.port && cfg.ssl.host) {
 
         redisInitOpenSSL();
-        _ssl_ctx = redisCreateSSLContext(cfg.ssl.ca_cert, NULL, cfg.ssl.cert, cfg.ssl.key, NULL, NULL);
+        _ssl_ctx = redisCreateSSLContext(cfg.ssl.ca_cert, NULL, cfg.ssl.cert, cfg.ssl.key, cfg.ssl.host, NULL);
         assert(_ssl_ctx != NULL);
 
         printf("\nTesting against SSL connection (%s:%d):\n", cfg.ssl.host, cfg.ssl.port);

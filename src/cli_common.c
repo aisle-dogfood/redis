@@ -88,10 +88,18 @@ int cliSecureConnection(redisContext *c, cliSSLconfig config, const char **err) 
         return REDIS_ERR;
     }
 
-    if (config.sni && !SSL_set_tlsext_host_name(ssl, config.sni)) {
-        *err = "Failed to configure SNI";
-        SSL_free(ssl);
-        return REDIS_ERR;
+    if (config.sni) {
+        if (!SSL_set_tlsext_host_name(ssl, config.sni)) {
+            *err = "Failed to configure SNI";
+            SSL_free(ssl);
+            return REDIS_ERR;
+        }
+        /* Enable hostname verification to prevent accepting certificates for different hostnames */
+        if (!SSL_set1_host(ssl, config.sni)) {
+            *err = "Failed to configure hostname verification";
+            SSL_free(ssl);
+            return REDIS_ERR;
+        }
     }
 
     return redisInitiateSSL(c, ssl);

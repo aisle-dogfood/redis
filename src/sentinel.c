@@ -2359,11 +2359,29 @@ void sentinelSetClientName(sentinelRedisInstance *ri, redisAsyncContext *c, char
     }
 }
 
-static int instanceLinkNegotiateTLS(redisAsyncContext *context) {
+static int instanceLinkNegotiateTLS(redisAsyncContext *context, const char *hostname) {
 #if USE_OPENSSL == 1 /* BUILD_YES */
     if (!redis_tls_ctx) return C_ERR;
     SSL *ssl = SSL_new(redis_tls_client_ctx ? redis_tls_client_ctx : redis_tls_ctx);
     if (!ssl) return C_ERR;
+
+    /* If hostname is provided and is not an IP address, set SNI and enable hostname verification */
+    if (hostname) {
+        unsigned char addr_buf[sizeof(struct in6_addr)];
+        /* Check if hostname is not an IP address */
+        if (inet_pton(AF_INET, hostname, addr_buf) != 1 && inet_pton(AF_INET6, hostname, addr_buf) != 1) {
+            /* Set SNI for Server Name Indication */
+            if (!SSL_set_tlsext_host_name(ssl, hostname)) {
+                SSL_free(ssl);
+                return C_ERR;
+            }
+            /* Enable hostname verification to prevent accepting certificates for different hostnames */
+            if (!SSL_set1_host(ssl, hostname)) {
+                SSL_free(ssl);
+                return C_ERR;
+            }
+        }
+    }
 
     if (redisInitiateSSL(&context->c, ssl) == REDIS_ERR) {
         SSL_free(ssl);
@@ -2371,6 +2389,7 @@ static int instanceLinkNegotiateTLS(redisAsyncContext *context) {
     }
 #else
     UNUSED(context);
+    UNUSED(hostname);
 #endif
     return C_OK;
 }
@@ -2409,7 +2428,7 @@ void sentinelReconnectInstance(sentinelRedisInstance *ri) {
         if (!link->cc) {
             sentinelEvent(LL_DEBUG,"-cmd-link-reconnection",ri,"%@ #Failed to establish connection");
         } else if (!link->cc->err && server.tls_replication &&
-                (instanceLinkNegotiateTLS(link->cc) == C_ERR)) {
+                (instanceLinkNegotiateTLS(link->cc, ri->addr->hostname) == C_ERR)) {
             sentinelEvent(LL_DEBUG,"-cmd-link-reconnection",ri,"%@ #Failed to initialize TLS");
             instanceLinkCloseConnection(link,link->cc);
         } else if (link->cc->err) {
@@ -2439,7 +2458,7 @@ void sentinelReconnectInstance(sentinelRedisInstance *ri) {
         if (!link->pc) {
             sentinelEvent(LL_DEBUG,"-pubsub-link-reconnection",ri,"%@ #Failed to establish connection");
         } else if (!link->pc->err && server.tls_replication &&
-                (instanceLinkNegotiateTLS(link->pc) == C_ERR)) {
+                (instanceLinkNegotiateTLS(link->pc, ri->addr->hostname) == C_ERR)) {
             sentinelEvent(LL_DEBUG,"-pubsub-link-reconnection",ri,"%@ #Failed to initialize TLS");
         } else if (link->pc->err) {
             sentinelEvent(LL_DEBUG,"-pubsub-link-reconnection",ri,"%@ #%s",

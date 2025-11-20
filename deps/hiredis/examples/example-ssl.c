@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     const char *ca = argc > 4 ? argv[5] : NULL;
 
     redisInitOpenSSL();
-    ssl = redisCreateSSLContext(ca, NULL, cert, key, NULL, &ssl_error);
+    ssl = redisCreateSSLContext(ca, NULL, cert, key, hostname, &ssl_error);
     if (!ssl || ssl_error != REDIS_SSL_CTX_NONE) {
         printf("SSL Context error: %s\n", redisSSLContextGetError(ssl_error));
         exit(1);

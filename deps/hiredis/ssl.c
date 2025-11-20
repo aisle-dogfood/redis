@@ -437,6 +437,11 @@ int redisInitiateSSLWithContext(redisContext *c, redisSSLContext *redis_ssl_ctx)
             __redisSetError(c, REDIS_ERR_OTHER, "Failed to set server_name/SNI");
             goto error;
         }
+        /* Enable hostname verification to prevent accepting certificates for different hostnames */
+        if (!SSL_set1_host(ssl, redis_ssl_ctx->server_name)) {
+            __redisSetError(c, REDIS_ERR_OTHER, "Failed to set hostname for verification");
+            goto error;
+        }
     }
 
     if (redisSSLConnect(c, ssl) != REDIS_OK) {
