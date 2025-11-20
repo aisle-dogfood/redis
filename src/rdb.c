@@ -1533,8 +1533,10 @@ static int rdbSaveInternal(int req, const char *filename, rdbSaveInfo *rsi, int 
     int saved_errno;
     char *err_op;    /* For a detailed log */
 
-    FILE *fp = fopen(filename,"w");
-    if (!fp) {
+    /* Create file with secure permissions (0600) to prevent world-readable DB files.
+     * This ensures database contents are only accessible by the owner. */
+    int fd = open(filename, O_CREAT | O_WRONLY | O_TRUNC, S_IRUSR | S_IWUSR);
+    if (fd == -1) {
         saved_errno = errno;
         char *str_err = strerror(errno);
         char *cwdp = getcwd(cwd,MAXPATHLEN);
@@ -1544,6 +1546,21 @@ static int rdbSaveInternal(int req, const char *filename, rdbSaveInfo *rsi, int 
             filename,
             cwdp ? cwdp : "unknown",
             str_err);
+        errno = saved_errno;
+        return C_ERR;
+    }
+    
+    FILE *fp = fdopen(fd, "w");
+    if (!fp) {
+        saved_errno = errno;
+        char *str_err = strerror(errno);
+        char *cwdp = getcwd(cwd,MAXPATHLEN);
+        serverLog(LL_WARNING,
+            "Failed to create FILE stream for RDB file %s (in server root dir %s): %s",
+            filename,
+            cwdp ? cwdp : "unknown",
+            str_err);
+        close(fd);
         errno = saved_errno;
         return C_ERR;
     }
