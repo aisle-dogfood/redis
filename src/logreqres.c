@@ -156,8 +156,10 @@ void reqresSaveClientReplyOffset(client *c) {
 }
 
 size_t reqresAppendRequest(client *c) {
-    robj **argv = c->argv;
-    int argc = c->argc;
+    /* If command argument vector was rewritten, use the original
+     * arguments (which may contain redacted sensitive data). */
+    robj **argv = c->original_argv ? c->original_argv : c->argv;
+    int argc = c->original_argv ? c->original_argc : c->argc;
 
     serverAssert(argc);
 
