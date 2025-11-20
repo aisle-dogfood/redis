@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <strings.h>
+#include <pthread.h>
 #if defined(__i386__) || defined(__X86_64__)
 #include <immintrin.h>
 #endif
@@ -179,6 +180,8 @@ static void gf2_matrix_square(uint64_t *square, uint64_t *mat, uint8_t dim) {
 /* Turns out our Redis / Jones CRC cycles at this point, so we can support
  * more than 64 bits of extension if we want. Trivially. */
 static uint64_t combine_cache[64][64];
+static pthread_mutex_t combine_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
+static volatile int combine_cache_initialized = 0;
 
 /* Mark Adler has some amazing updates to crc.c in his crcany repository. I
  * like static caches, and not worrying about finding cycles generally. We are
@@ -190,6 +193,14 @@ static uint64_t combine_cache[64][64];
  */
 
 void init_combine_cache(uint64_t poly, uint8_t dim) {
+	pthread_mutex_lock(&combine_cache_mutex);
+	
+	/* Skip initialization if already done */
+	if (combine_cache_initialized) {
+		pthread_mutex_unlock(&combine_cache_mutex);
+		return;
+	}
+	
 	unsigned n, cache_num = 0;
 	combine_cache[1][0] = poly;
 	int prev = 1;
@@ -209,6 +220,9 @@ void init_combine_cache(uint64_t poly, uint8_t dim) {
 		gf2_matrix_square(combine_cache[cache_num], combine_cache[cache_num + prev], dim);
 		prev = -1;
 	} while (++cache_num < 64);
+	
+	combine_cache_initialized = 1;
+	pthread_mutex_unlock(&combine_cache_mutex);
 }
 
 /* Return the CRC-64 of two sequential blocks, where crc1 is the CRC-64 of the
@@ -227,11 +241,12 @@ uint64_t crc64_combine(uint64_t crc1, uint64_t crc2, uintmax_t len2, uint64_t po
 	if (len2 == 0)
 		return crc1;
 
-	unsigned cache_num = 0;
-	if (combine_cache[0][0] == 0) {
+	/* Thread-safe lazy initialization using double-checked locking pattern */
+	if (!combine_cache_initialized) {
 		init_combine_cache(poly, dim);
 	}
 
+	unsigned cache_num = 0;
 	/* apply len2 zeros to crc1 (first square will put the operator for one
 	   zero byte, eight zero bits, in even) */
 	do
